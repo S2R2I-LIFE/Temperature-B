@@ -1,0 +1,16 @@
+[Unit]
+Description=TempStation temperature monitoring service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/tempstation
+ExecStart=/usr/bin/python3 /opt/tempstation/app.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

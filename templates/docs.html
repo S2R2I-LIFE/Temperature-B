@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temperature-B — Function Reference</title>
+  <script>(function(){if(localStorage.getItem('theme')==='light')document.documentElement.setAttribute('data-theme','light');})();</script>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .docs-section { margin-bottom: 24px; }
+    .section-header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .section-tag {
+      font-size: 11px; font-weight: 700; letter-spacing: .08em;
+      padding: 2px 8px; border-radius: 4px; color: #fff;
+    }
+    .section-title { font-size: 15px; font-weight: 600; }
+    .fn-list { display: flex; flex-direction: column; gap: 10px; }
+    .fn-card {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .fn-sig {
+      font-family: monospace; font-size: 13px;
+      color: var(--primary); margin-bottom: 6px;
+    }
+    .fn-returns {
+      font-size: 12px; color: var(--muted);
+      margin-bottom: 4px; font-style: italic;
+    }
+    .fn-desc { font-size: 13px; color: var(--text); margin-bottom: 6px; }
+    .fn-notes { list-style: none; padding: 0; margin: 0; }
+    .fn-notes li {
+      font-size: 12px; color: var(--muted);
+      padding: 2px 0 2px 12px; position: relative;
+    }
+    .fn-notes li::before {
+      content: '·'; position: absolute; left: 0; color: var(--border);
+    }
+    .back-link {
+      font-size: 13px; color: var(--muted); text-decoration: none;
+      padding: 4px 10px; border: 1px solid var(--border);
+      border-radius: 6px; transition: background .15s, color .15s;
+    }
+    .back-link:hover { background: var(--secondary); color: var(--text); }
+    .docs-intro {
+      font-size: 13px; color: var(--muted);
+      margin-bottom: 24px; line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Temperature-B</h1>
+    <span style="color:var(--muted);font-size:13px;margin-left:8px;">Function Reference</span>
+    <div class="header-actions" style="margin-left:auto;">
+      <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
+      <a href="/" class="back-link">← Dashboard</a>
+    </div>
+  </header>
+
+  <main>
+    <p class="docs-intro">
+      Full reference for all functions in <code>app.py</code> — 9 sections, 28 functions.
+      The <code>/docs</code> route is public (no login required).
+    </p>
+
+    <!-- AUTH -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#f97316;">AUTH</span>
+        <span class="section-title">Security — Brute-force Protection</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">_check_lockout(ip: str) → bool</div>
+          <div class="fn-returns">Returns True if IP is locked out</div>
+          <div class="fn-desc">Inspects in-memory login attempt registry. Returns True if IP exceeded failure threshold and is within lockout window.</div>
+          <ul class="fn-notes">
+            <li>Lock window: 15 minutes</li>
+            <li>Max attempts before lock: 5</li>
+            <li>Expired lockouts pruned on read</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">_record_failure(ip: str) → None</div>
+          <div class="fn-desc">Increments failure count for given IP. Triggers 15-min lockout when count reaches MAX_ATTEMPTS.</div>
+          <ul class="fn-notes">
+            <li>Thread-safe via _login_lock</li>
+            <li>Logs a warning on lockout</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">_clear_failures(ip: str) → None</div>
+          <div class="fn-desc">Removes all failure records for given IP. Called on successful login.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VALID -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#a78bfa;">VALID</span>
+        <span class="section-title">Input Validation</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">_validate_config(data: dict) → str | None</div>
+          <div class="fn-returns">Returns error message string, or None if valid</div>
+          <div class="fn-desc">Validates config payload before saving. Checks threshold range, unit, poll_interval, alert_methods, SNMP fields, and SMTP port/recipient addresses.</div>
+          <ul class="fn-notes">
+            <li>threshold: −100 to 300</li>
+            <li>poll_interval: 5 to 3600 seconds</li>
+            <li>SNMP OID: digits and dots only</li>
+            <li>Community: alphanumeric/dash/underscore up to 64 chars</li>
+            <li>Hostname: alphanumeric/dot/dash up to 253 chars</li>
+            <li>Email: simple format check via regex</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- FS -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#64c8ff;color:#0e1016;">FS</span>
+        <span class="section-title">Filesystem Helpers</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">load_json(path: str, default: dict) → dict</div>
+          <div class="fn-returns">Returns parsed JSON dict or copy of default on any error</div>
+          <div class="fn-desc">Reads and parses JSON file. Silently returns default dict if file missing or malformed — never raises.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">save_json(path: str, data: dict) → None</div>
+          <div class="fn-desc">Serializes data to JSON and writes atomically via .tmp file + os.replace(). Prevents partial writes.</div>
+          <ul class="fn-notes">
+            <li>Atomic write — safe under concurrent reads</li>
+            <li>Indented with 2 spaces</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- SENSOR -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#10b981;">SENSOR</span>
+        <span class="section-title">Sensor</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">read_temp_c() → float | None</div>
+          <div class="fn-returns">Returns temperature in Celsius, or None on failure</div>
+          <div class="fn-desc">Reads first DS18B20 sensor found under /sys/bus/w1/devices/28-*/w1_slave. Verifies CRC "YES" marker before parsing t= value.</div>
+          <ul class="fn-notes">
+            <li>Returns None if no sensor detected / CRC fails / OS error</li>
+            <li>Path-traversal guarded: realpath must start with /sys/</li>
+            <li>Raw value divided by 1000 to get °C</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALERT -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#ec4899;">ALERT</span>
+        <span class="section-title">Alerting</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">send_snmp_trap(cfg: dict, temp: float, unit: str) → bool</div>
+          <div class="fn-returns">Returns True on success, False on failure</div>
+          <div class="fn-desc">Builds and dispatches SNMPv2c trap via snmptrap subprocess. Validates OID, community, host against strict regexes before invoking subprocess.</div>
+          <ul class="fn-notes">
+            <li>Timeout: 10 seconds</li>
+            <li>Logs error on failure — does not raise</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">_render_chart_png(history: deque, threshold: float, unit: str) → bytes | None</div>
+          <div class="fn-returns">Returns PNG bytes, or None if matplotlib unavailable or history empty</div>
+          <div class="fn-desc">Renders last 120 readings to 800×300px matplotlib chart. Draws dashed threshold line.</div>
+          <ul class="fn-notes">
+            <li>Uses matplotlib Agg (non-interactive) backend</li>
+            <li>Returns None gracefully if matplotlib not installed</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">send_email_alert(cfg: dict, temp_c: float, temp_f: float, unit: str) → bool</div>
+          <div class="fn-returns">Returns True on success, False on failure</div>
+          <div class="fn-desc">Composes and sends alert email via SMTP. Renders temperature chart PNG and attaches it. Supports TLS (STARTTLS) and SSL. Sends individually to each recipient.</div>
+          <ul class="fn-notes">
+            <li>Calls _render_chart_png — chart attached if available</li>
+            <li>to_addr may be comma-separated list</li>
+            <li>Logs error on failure — does not raise</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">fire_alerts(cfg: dict, temp: float) → None</div>
+          <div class="fn-desc">Dispatches alerts for all configured methods. Iterates alert_methods from config; calls send_snmp_trap for "snmp" and send_email_alert for "email".</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOOP -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#fbbf24;color:#0e1016;">LOOP</span>
+        <span class="section-title">Monitor Loop</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">monitor_loop() → None <span style="font-weight:400;color:var(--muted);">[runs forever in daemon thread]</span></div>
+          <div class="fn-desc">Background thread that reads sensor on each poll interval, appends to in-memory history deque, manages alert state. Fires alerts when temperature meets or exceeds threshold and cooldown elapsed. Auto-resets alert_fired when temperature drops 2° below threshold.</div>
+          <ul class="fn-notes">
+            <li>History deque: maxlen=1440 (up to 24h at 1-min polling)</li>
+            <li>Cooldown default: 30 minutes (configurable)</li>
+            <li>Alert auto-reset hysteresis: threshold − 2°</li>
+            <li>Loads fresh config on each iteration — picks up live changes</li>
+            <li>Errors logged, loop continues</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- MW -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#6aa9ff;color:#0e1016;">MW</span>
+        <span class="section-title">Flask Middleware &amp; Decorators</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">set_security_headers(resp) <span style="font-weight:400;color:var(--muted);">[@after_request]</span></div>
+          <div class="fn-desc">Appends security headers: X-Content-Type-Options, X-Frame-Options (DENY), Referrer-Policy, Content-Security-Policy allowing self + jsdelivr CDN.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">login_required(f) → wrapped_f <span style="font-weight:400;color:var(--muted);">[decorator]</span></div>
+          <div class="fn-desc">Page-level auth decorator. Redirects to /setup if no password hash set, or to /login if not authenticated.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_login_required(f) → wrapped_f <span style="font-weight:400;color:var(--muted);">[decorator]</span></div>
+          <div class="fn-desc">API-level auth decorator. Returns JSON 403 {"error": "setup_required"} or JSON 401 {"error": "unauthorized"} instead of redirecting.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">_fmt_ts(epoch: float | None) → str | None</div>
+          <div class="fn-returns">Returns human-readable "YYYY-MM-DD HH:MM:SS" string, or None</div>
+          <div class="fn-desc">Converts Unix epoch float to local-time string for API responses.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROUTE -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#d97757;">ROUTE</span>
+        <span class="section-title">Auth Routes</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">setup <span style="font-weight:400;color:var(--muted);">GET/POST /setup</span></div>
+          <div class="fn-desc">First-run password setup. GET renders setup form. POST validates password (≥8 chars, must match confirm), hashes with werkzeug, saves to config.json, sets session. Redirects to / if password already configured.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">login <span style="font-weight:400;color:var(--muted);">GET/POST /login</span></div>
+          <div class="fn-desc">Login form handler. Enforces brute-force lockout. POST checks password against stored hash; on success clears failure record and sets session["authenticated"]. On failure calls _record_failure.</div>
+          <ul class="fn-notes">
+            <li>Lockout message: "Too many failed attempts. Try again in 15 minutes."</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">logout <span style="font-weight:400;color:var(--muted);">GET /logout</span></div>
+          <div class="fn-desc">Clears the session and redirects to /login.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#7bd6df;color:#0e1016;">PAGE</span>
+        <span class="section-title">Page Routes</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">index <span style="font-weight:400;color:var(--muted);">GET / [login_required]</span></div>
+          <div class="fn-desc">Renders the main dashboard (index.html). All real data loaded client-side via /api/* endpoints.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">docs <span style="font-weight:400;color:var(--muted);">GET /docs [public]</span></div>
+          <div class="fn-desc">Renders this function reference documentation page. No authentication required.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- API -->
+    <div class="card docs-section">
+      <div class="section-header">
+        <span class="section-tag" style="background:#c084fc;">API</span>
+        <span class="section-title">API Endpoints</span>
+      </div>
+      <div class="fn-list">
+        <div class="fn-card">
+          <div class="fn-sig">api_status <span style="font-weight:400;color:var(--muted);">GET /api/status [auth]</span></div>
+          <div class="fn-returns">Returns JSON: current state + formatted last_alert_time + cooldown_mins</div>
+          <div class="fn-desc">Returns full state.json contents plus last_alert_time formatted as human-readable string and configured alert_cooldown_mins.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_history <span style="font-weight:400;color:var(--muted);">GET /api/history?window=1h|6h|12h|24h [auth]</span></div>
+          <div class="fn-returns">Returns JSON array of {ts, epoch, c, f} objects</div>
+          <div class="fn-desc">Returns history readings within requested window. Filters in-memory deque by epoch cutoff. Default window: 1h.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_get_config <span style="font-weight:400;color:var(--muted);">GET /api/config [auth]</span></div>
+          <div class="fn-returns">Returns JSON config object with email password redacted</div>
+          <div class="fn-desc">Returns full config.json. Replaces SMTP password with "••••••••" and strips ui_password_hash and secret_key.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_save_config <span style="font-weight:400;color:var(--muted);">POST /api/config [auth]</span></div>
+          <div class="fn-returns">Returns JSON {ok: true} or {ok: false, error: str}</div>
+          <div class="fn-desc">Validates and merges config update. Accepts partial updates. Preserves existing SMTP password if placeholder submitted.</div>
+          <ul class="fn-notes">
+            <li>Validation via _validate_config</li>
+            <li>Thread-safe: holds _lock during read-modify-write</li>
+          </ul>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_reset_alert <span style="font-weight:400;color:var(--muted);">POST /api/reset-alert [auth]</span></div>
+          <div class="fn-returns">Returns JSON {ok: true}</div>
+          <div class="fn-desc">Manually clears alert_fired flag and sets last_alert_time to now, starting cooldown from reset point.</div>
+        </div>
+        <div class="fn-card">
+          <div class="fn-sig">api_change_password <span style="font-weight:400;color:var(--muted);">POST /api/change-password [auth]</span></div>
+          <div class="fn-returns">Returns JSON {ok: true} or {ok: false, error: str}</div>
+          <div class="fn-desc">Changes UI login password. Verifies current password, enforces ≥8 chars and confirmation match, then re-hashes and saves.</div>
+          <ul class="fn-notes">
+            <li>Returns 403 if current password wrong</li>
+            <li>Returns 400 on validation failure</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', next);
+      localStorage.setItem('theme', next);
+      document.getElementById('theme-btn').textContent = next === 'light' ? '🌙' : '☀️';
+    }
+    const saved = localStorage.getItem('theme') || 'dark';
+    document.getElementById('theme-btn').textContent = saved === 'light' ? '🌙' : '☀️';
+  </script>
+</body>
+</html>

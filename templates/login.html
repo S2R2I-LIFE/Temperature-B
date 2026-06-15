@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temperature-B — Login</title>
+  <script>(function(){if(localStorage.getItem('theme')==='light')document.documentElement.setAttribute('data-theme','light');})();</script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-logo">Temperature-B</div>
+    <h1 class="auth-title">Sign in</h1>
+    {% if error %}
+    <div class="auth-error">{{ error }}</div>
+    {% endif %}
+    <form method="post" autocomplete="on">
+      <label class="auth-label">
+        Password
+        <input class="auth-input" type="password" name="password" autofocus required placeholder="Enter your password">
+      </label>
+      <button class="btn btn-primary auth-btn" type="submit">Sign In</button>
+    </form>
+  </div>
+</body>
+</html>

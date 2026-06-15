@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temperature-B</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    // Apply saved theme before first paint to avoid flash
+    (function() {
+      if (localStorage.getItem('theme') === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Temperature-B</h1>
+    <span id="last-read" class="timestamp">–</span>
+    <div class="header-actions">
+      <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
+      <a href="/docs" class="logout-link">Docs</a>
+      <a href="/logout" class="logout-link">Sign out</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Temperature display -->
+    <section class="card temp-card">
+      <div class="temp-readings">
+        <div class="temp-primary">
+          <span id="temp-c">–</span>
+          <span class="temp-unit">°C</span>
+        </div>
+        <div class="temp-divider">|</div>
+        <div class="temp-primary">
+          <span id="temp-f">–</span>
+          <span class="temp-unit">°F</span>
+        </div>
+      </div>
+      <div class="temp-label">Current Temperature</div>
+      <div id="alert-badge" class="badge badge-ok">OK</div>
+      <button id="reset-btn" class="btn btn-secondary" onclick="resetAlert()">Reset Alert</button>
+      <small id="last-alert-info" style="color:#888;margin-left:8px"></small>
+    </section>
+
+    <!-- Live graph -->
+    <section class="card chart-card">
+      <div class="chart-header">
+        <h2>Temperature History</h2>
+        <div class="window-selector">
+          <button class="win-btn active" data-window="1h">1h</button>
+          <button class="win-btn" data-window="6h">6h</button>
+          <button class="win-btn" data-window="12h">12h</button>
+          <button class="win-btn" data-window="24h">24h</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="tempChart"></canvas>
+      </div>
+      <p id="chart-empty" class="chart-empty hidden">No readings yet — data will appear after the first poll.</p>
+    </section>
+
+    <!-- Settings -->
+    <section class="card settings-card">
+      <h2>Settings</h2>
+      <form id="settings-form" onsubmit="saveSettings(event)">
+
+        <fieldset>
+          <legend>Threshold</legend>
+          <div class="row">
+            <label>
+              Temperature Threshold
+              <div class="input-group">
+                <input type="number" id="threshold" name="threshold" step="0.1" required>
+                <select id="unit" name="unit">
+                  <option value="C">°C</option>
+                  <option value="F">°F</option>
+                </select>
+              </div>
+            </label>
+            <label>
+              Poll Interval (seconds)
+              <input type="number" id="poll_interval" name="poll_interval" min="5" max="3600">
+            </label>
+            <label>Alert Cooldown (minutes)
+              <small style="display:block;color:#888;margin-bottom:4px">Minimum time between repeated alerts. Reset button also starts this timer.</small>
+              <input type="number" name="alert_cooldown_mins" min="1" max="1440" step="1">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Alert Methods</legend>
+          <div class="checkbox-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="method-email" value="email" onchange="toggleSection('email-section', this.checked)">
+              Email
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="method-snmp" value="snmp" onchange="toggleSection('snmp-section', this.checked)">
+              SNMP Trap
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset id="email-section" class="subsection hidden">
+          <legend>Email Settings</legend>
+          <div class="row">
+            <label>SMTP Host <input type="text" name="email_smtp_host" placeholder="smtp.gmail.com"></label>
+            <label>SMTP Port <input type="number" name="email_smtp_port" placeholder="587"></label>
+          </div>
+          <div class="row">
+            <label>Username <input type="email" name="email_username" placeholder="you@example.com"></label>
+            <label>Password <input type="password" name="email_password" placeholder="••••••••" autocomplete="current-password"></label>
+          </div>
+          <div class="row">
+            <label>From Address <input type="email" name="email_from" placeholder="temperature-b@example.com"></label>
+            <label>
+              To Address(es)
+              <input type="text" name="email_to" placeholder="a@example.com, b@example.com">
+              <span class="field-hint">Separate multiple addresses with commas</span>
+            </label>
+            <label>Alert Message
+              <small style="display:block;color:#888;margin-bottom:4px">
+                Custom message prepended to alerts. Supports placeholders:
+                <code>{temp_c}</code>, <code>{temp_f}</code>, <code>{threshold}</code>
+              </small>
+              <textarea name="alert_message" rows="3" style="width:100%;box-sizing:border-box;font-family:inherit"
+                placeholder="e.g. Server room sensor triggered. Temp: {temp_f}°F (threshold {threshold})"></textarea>
+            </label>
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" name="email_tls" checked> Use STARTTLS
+          </label>
+        </fieldset>
+
+        <fieldset id="snmp-section" class="subsection hidden">
+          <legend>SNMP Trap Settings</legend>
+          <div class="row">
+            <label>SNMP Host <input type="text" name="snmp_host" placeholder="192.168.1.1"></label>
+            <label>Port <input type="number" name="snmp_port" placeholder="162"></label>
+          </div>
+          <div class="row">
+            <label>Community <input type="text" name="snmp_community" placeholder="public"></label>
+            <label>OID <input type="text" name="snmp_oid" placeholder="1.3.6.1.4.1.99999.1"></label>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+          <span id="save-status" class="save-status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Change Password</h2>
+      <form id="pw-form" onsubmit="changePassword(event)" autocomplete="off">
+        <div class="row">
+          <label>Current Password <input type="password" id="pw-current" required placeholder="Current password" autocomplete="current-password"></label>
+          <label>New Password <input type="password" id="pw-new" required minlength="8" placeholder="At least 8 characters" autocomplete="new-password"></label>
+        </div>
+        <div class="row" style="grid-template-columns: 1fr 1fr">
+          <label>Confirm New Password <input type="password" id="pw-confirm" required placeholder="Repeat new password" autocomplete="new-password"></label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-secondary">Update Password</button>
+          <span id="pw-status" class="save-status"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    // ── Theme ─────────────────────────────────────────────────────────────────
+    function applyTheme(theme) {
+      if (theme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light
+
+... [OUTPUT TRUNCATED - 793 chars omitted out of 20793 total] ...
+
+s() {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      return {
+        grid:    isLight ? 'rgba(0,0,0,0.06)'   : 'rgba(255,255,255,0.06)',
+        tick:    isLight ? '#6b7280'             : '#7c839a',
+        cLine:   '#4f8ef7',
+        cFill:   isLight ? 'rgba(37,99,235,0.08)': 'rgba(79,142,247,0.12)',
+        fLine:   '#f59e0b',
+        fFill:   isLight ? 'rgba(217,119,6,0.06)': 'rgba(245,158,11,0.08)',
+      };
+    }
+
+    const ctx   = document.getElementById('tempChart').getContext('2d');
+    const col   = getChartColors();
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            label: '°C',
+            data: [],
+            borderColor:     col.cLine,
+            backgroundColor: col.cFill,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            tension: 0.3,
+            yAxisID: 'yC',
+            fill: true
+          },
+          {
+            label: '°F',
+            data: [],
+            borderColor:     col.fLine,
+            backgroundColor: col.fFill,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            tension: 0.3,
+            yAxisID: 'yF',
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12 }, color: col.tick } },
+          tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}` } }
+        },
+        scales: {
+          x: {
+            type: 'time',
+            time: { tooltipFormat: 'HH:mm:ss', displayFormats: { minute: 'HH:mm', hour: 'HH:mm' } },
+            ticks: { maxTicksLimit: 8, font: { size: 11 }, color: col.tick },
+            grid:  { color: col.grid }
+          },
+          yC: {
+            position: 'left',
+            title: { display: true, text: '°C', font: { size: 11 }, color: col.cLine },
+            ticks: { font: { size: 11 }, color: col.cLine, callback: v => v.toFixed(1) },
+            grid:  { color: col.grid }
+          },
+          yF: {
+            position: 'right',
+            title: { display: true, text: '°F', font: { size: 11 }, color: col.fLine },
+            ticks: { font: { size: 11 }, color: col.fLine, callback: v => v.toFixed(1) },
+            grid:  { drawOnChartArea: false }
+          }
+        }
+      }
+    });
+
+    function updateChartTheme() {
+      const c = getChartColors();
+      chart.data.datasets[0].borderColor     = c.cLine;
+      chart.data.datasets[0].backgroundColor = c.cFill;
+      chart.data.datasets[1].borderColor     = c.fLine;
+      chart.data.datasets[1].backgroundColor = c.fFill;
+      chart.options.plugins.legend.labels.color = c.tick;
+      chart.options.scales.x.ticks.color  = c.tick;
+      chart.options.scales.x.grid.color   = c.grid;
+      chart.options.scales.yC.ticks.color = c.cLine;
+      chart.options.scales.yC.title.color = c.cLine;
+      chart.options.scales.yC.grid.color  = c.grid;
+      chart.options.scales.yF.ticks.color = c.fLine;
+      chart.options.scales.yF.title.color = c.fLine;
+      chart.update();
+    }
+
+    let currentWindow = '1h';
+
+    async function fetchHistory() {
+      try {
+        const r = await fetch('/api/history?window=' + currentWindow);
+        if (!r.ok) return;
+        const data  = await r.json();
+        const empty = document.getElementById('chart-empty');
+        if (!data.length) {
+          empty.classList.remove('hidden');
+          chart.data.datasets[0].data = [];
+          chart.data.datasets[1].data = [];
+          chart.update('none');
+          return;
+        }
+        empty.classList.add('hidden');
+        chart.data.datasets[0].data = data.map(d => ({ x: d.ts, y: d.c }));
+        chart.data.datasets[1].data = data.map(d => ({ x: d.ts, y: d.f }));
+        chart.update('none');
+      } catch (e) {
+        console.error('History fetch failed', e);
+      }
+    }
+
+    document.querySelectorAll('.win-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.win-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentWindow = btn.dataset.window;
+        fetchHistory();
+      });
+    });
+
+    // ── Status ────────────────────────────────────────────────────────────────
+    async function fetchStatus() {
+      try {
+        const r = await fetch('/api/status');
+        if (r.status === 401) { location.href = '/login'; return; }
+        const s    = await r.json();
+        const elC  = document.getElementById('temp-c');
+        const elF  = document.getElementById('temp-f');
+        const badge = document.getElementById('alert-badge');
+        const ts    = document.getElementById('last-read');
+
+        if (s.last_temp_c !== null && s.last_temp_c !== undefined) {
+          elC.textContent = s.last_temp_c.toFixed(1);
+          elF.textContent = s.last_temp_f.toFixed(1);
+        } else {
+          elC.textContent = 'No sensor';
+          elF.textContent = '';
+        }
+
+        if (s.last_read) ts.textContent = 'Last read: ' + s.last_read;
+
+        if (s.alert_fired) {
+          badge.textContent = 'ALERT FIRED';
+          badge.className   = 'badge badge-alert';
+        } else {
+          badge.textContent = 'OK';
+          badge.className   = 'badge badge-ok';
+        }
+        const info = document.getElementById('last-alert-info');
+        if (info) {
+          if (s.last_alert_time_fmt) {
+            info.textContent = 'Last alert: ' + s.last_alert_time_fmt +
+              (s.alert_cooldown_mins ? ' (cooldown: ' + s.alert_cooldown_mins + ' min)' : '');
+          } else {
+            info.textContent = '';
+          }
+        }
+      } catch (e) {
+        console.error('Status fetch failed', e);
+      }
+    }
+
+    // ── Config ────────────────────────────────────────────────────────────────
+    async function loadConfig() {
+      try {
+        const r = await fetch('/api/config');
+        if (r.status === 401) { location.href = '/login'; return; }
+        const cfg = await r.json();
+
+        document.getElementById('threshold').value    = cfg.threshold ?? 30;
+        document.getElementById('unit').value         = cfg.unit || 'C';
+        document.getElementById('poll_interval').value = cfg.poll_interval ?? 60;
+
+        const methods = cfg.alert_methods || [];
+        const emailCb = document.getElementById('method-email');
+        const snmpCb  = document.getElementById('method-snmp');
+        emailCb.checked = methods.includes('email');
+        snmpCb.checked  = methods.includes('snmp');
+        toggleSection('email-section', emailCb.checked);
+        toggleSection('snmp-section',  snmpCb.checked);
+
+        const em = cfg.email || {};
+        setValue('email_smtp_host', em.smtp_host);
+        setValue('email_smtp_port', em.smtp_port);
+        setValue('email_username',  em.username);
+        setValue('email_password',  em.password);
+        setValue('email_from',      em.from_addr);
+        setValue('email_to',        em.to_addr);
+        setValue('alert_message',   cfg.alert_message || '');
+        setValue('alert_cooldown_mins', cfg.alert_cooldown_mins ?? 30);
+        const tlsCb = document.querySelector('[name=email_tls]');
+        if (tlsCb) tlsCb.checked = em.use_tls !== false;
+
+        const sn = cfg.snmp || {};
+        setValue('snmp_host',      sn.host);
+        setValue('snmp_port',      sn.port);
+        setValue('snmp_community', sn.community);
+        setValue('snmp_oid',       sn.oid);
+      } catch (e) {
+        console.error('Config fetch failed', e);
+      }
+    }
+
+    function setValue(name, val) {
+      const el = document.querySelector('[name=' + name + ']');
+      if (el && val !== undefined && val !== null) el.value = val;
+    }
+
+    function toggleSection(id, show) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !show);
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const form    = document.getElementById('settings-form');
+      const methods = [];
+      if (document.getElementById('method-email').checked) methods.push('email');
+      if (document.getElementById('method-snmp').checked)  methods.push('snmp');
+
+      const payload = {
+        threshold:     parseFloat(document.getElementById('threshold').value),
+        unit:          document.getElementById('unit').value,
+        poll_interval: parseInt(document.getElementById('poll_interval').value),
+        alert_methods: methods,
+        alert_message: (document.querySelector('[name=alert_message]') || {}).value || '',
+        alert_cooldown_mins: parseInt(document.querySelector('[name=alert_cooldown_mins]')?.value) || 30,
+        email: {
+          smtp_host: form.email_smtp_host.value,
+          smtp_port: parseInt(form.email_smtp_port.value) || 587,
+          username:  form.email_username.value,
+          password:  form.email_password.value,
+          from_addr: form.email_from.value,
+          to_addr:   form.email_to.value,
+          use_tls:   form.email_tls.checked
+        },
+        snmp: {
+          host:      form.snmp_host.value,
+          port:      parseInt(form.snmp_port.value) || 162,
+          community: form.snmp_community.value,
+          oid:       form.snmp_oid.value
+        }
+      };
+
+      try {
+        const r   = await fetch('/api/config', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body:    JSON.stringify(payload)
+        });
+        const res    = await r.json();
+        const status = document.getElementById('save-status');
+        status.textContent = res.ok ? 'Saved.' : (res.error || 'Error saving.');
+        status.className   = 'save-status ' + (res.ok ? 'ok' : 'err');
+        setTimeout(() => { status.textContent = ''; }, 3000);
+      } catch (e) {
+        console.error('Save failed', e);
+      }
+    }
+
+    async function resetAlert() {
+      if (!confirm('Reset alert? A new alert will fire after the cooldown period if temperature stays above threshold.')) return;
+      const btn = document.getElementById('reset-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Resetting…'; }
+      try {
+        await fetch('/api/reset-alert', { method: 'POST' });
+        fetchStatus();
+      } catch (e) {
+        console.error('Reset failed', e);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Reset Alert'; }
+      }
+    }
+
+    async function changePassword(e) {
+      e.preventDefault();
+      const status  = document.getElementById('pw-status');
+      const payload = {
+        current:      document.getElementById('pw-current').value,
+        new_password: document.getElementById('pw-new').value,
+        confirm:      document.getElementById('pw-confirm').value
+      };
+      try {
+        const r   = await fetch('/api/change-password', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body:    JSON.stringify(payload)
+        });
+        const res = await r.json();
+        if (res.ok) {
+          status.textContent = 'Password updated.';
+          status.className   = 'save-status ok';
+          document.getElementById('pw-form').reset();
+        } else {
+          status.textContent = res.error || 'Error.';
+          status.className   = 'save-status err';
+        }
+        setTimeout(() => { status.textContent = ''; }, 4000);
+      } catch (e) {
+        console.error('Password change failed', e);
+      }
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+    applyTheme(localStorage.getItem('theme') || 'dark');
+    loadConfig();
+    fetchStatus();
+    fetchHistory();
+    setInterval(fetchStatus,  5000);
+    setInterval(fetchHistory, 30000);
+  </script>
+</body>
+</html>
