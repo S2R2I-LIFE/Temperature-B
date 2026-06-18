@@ -177,6 +177,7 @@ main {
 .chart-header h2 { font-size: 15px; font-weight: 600; }
 
 .window-selector { display: flex; gap: 4px; }
+.unit-selector  { display: flex; gap: 4px; }
 
 .win-btn {
   padding: 4px 12px;

@@ -51,11 +51,17 @@
     <section class="card chart-card">
       <div class="chart-header">
         <h2>Temperature History</h2>
-        <div class="window-selector">
-          <button class="win-btn active" data-window="1h">1h</button>
-          <button class="win-btn" data-window="6h">6h</button>
-          <button class="win-btn" data-window="12h">12h</button>
-          <button class="win-btn" data-window="24h">24h</button>
+        <div style="display:flex;gap:12px;align-items:center;">
+          <div class="unit-selector">
+            <button class="win-btn" data-unit="C">°C</button>
+            <button class="win-btn active" data-unit="F">°F</button>
+          </div>
+          <div class="window-selector">
+            <button class="win-btn active" data-window="1h">1h</button>
+            <button class="win-btn" data-window="6h">6h</button>
+            <button class="win-btn" data-window="12h">12h</button>
+            <button class="win-btn" data-window="24h">24h</button>
+          </div>
         </div>
       </div>
       <div class="chart-wrap">
@@ -179,11 +185,21 @@
     // ── Theme ─────────────────────────────────────────────────────────────────
     function applyTheme(theme) {
       if (theme === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light
+        document.documentElement.setAttribute('data-theme', 'light');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      localStorage.setItem('theme', theme);
+    }
 
-... [OUTPUT TRUNCATED - 793 chars omitted out of 20793 total] ...
+    function toggleTheme() {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      applyTheme(isLight ? 'dark' : 'light');
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = isLight ? '🌙' : '☀️';
+    }
 
-s() {
+    function getChartColors() {
       const isLight = document.documentElement.getAttribute('data-theme') === 'light';
       return {
         grid:    isLight ? 'rgba(0,0,0,0.06)'   : 'rgba(255,255,255,0.06)',
@@ -249,10 +265,11 @@ s() {
             grid:  { color: col.grid }
           },
           yF: {
-            position: 'right',
+            position: 'left',
+            display: false,
             title: { display: true, text: '°F', font: { size: 11 }, color: col.fLine },
             ticks: { font: { size: 11 }, color: col.fLine, callback: v => v.toFixed(1) },
-            grid:  { drawOnChartArea: false }
+            grid:  { color: col.grid }
           }
         }
       }
@@ -276,6 +293,17 @@ s() {
     }
 
     let currentWindow = '1h';
+    let chartUnit     = 'C';
+
+    function setChartUnit(unit) {
+      chartUnit = unit;
+      const isC = unit === 'C';
+      chart.data.datasets[0].hidden = !isC;
+      chart.data.datasets[1].hidden = isC;
+      chart.options.scales.yC.display = isC;
+      chart.options.scales.yF.display = !isC;
+      chart.update('none');
+    }
 
     async function fetchHistory() {
       try {
@@ -299,12 +327,20 @@ s() {
       }
     }
 
-    document.querySelectorAll('.win-btn').forEach(btn => {
+    document.querySelectorAll('.window-selector .win-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.win-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.window-selector .win-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentWindow = btn.dataset.window;
         fetchHistory();
+      });
+    });
+
+    document.querySelectorAll('.unit-selector .win-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.unit-selector .win-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setChartUnit(btn.dataset.unit);
       });
     });
 
@@ -494,6 +530,7 @@ s() {
     // ── Init ──────────────────────────────────────────────────────────────────
     applyTheme(localStorage.getItem('theme') || 'dark');
     loadConfig();
+    setChartUnit('F');
     fetchStatus();
     fetchHistory();
     setInterval(fetchStatus,  5000);
