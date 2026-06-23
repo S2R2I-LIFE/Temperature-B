@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Temperature-B</title>
+  <title>Tem-pi-B</title>
   <link rel="stylesheet" href="/static/style.css">
   <script>
     // Apply saved theme before first paint to avoid flash
@@ -15,10 +15,13 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <style>
+    .probe-mode-selector { display: flex; gap: 4px; margin-top: 10px; }
+  </style>
 </head>
 <body>
   <header>
-    <h1>Temperature-B</h1>
+    <h1>Tem-pi-B</h1>
     <span id="last-read" class="timestamp">–</span>
     <div class="header-actions">
       <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
@@ -31,17 +34,22 @@
     <!-- Temperature display -->
     <section class="card temp-card">
       <div class="temp-readings">
-        <div class="temp-primary">
+        <div class="temp-primary" id="probe-c">
           <span id="temp-c">–</span>
           <span class="temp-unit">°C</span>
         </div>
-        <div class="temp-divider">|</div>
-        <div class="temp-primary">
+        <div class="temp-divider" id="probe-divider">|</div>
+        <div class="temp-primary" id="probe-f">
           <span id="temp-f">–</span>
           <span class="temp-unit">°F</span>
         </div>
       </div>
       <div class="temp-label">Current Temperature</div>
+      <div class="probe-mode-selector">
+        <button class="win-btn" data-mode="C">°C</button>
+        <button class="win-btn active" data-mode="F">°F</button>
+        <button class="win-btn" data-mode="both">°C + °F</button>
+      </div>
       <div id="alert-badge" class="badge badge-ok">OK</div>
       <button id="reset-btn" class="btn btn-secondary" onclick="resetAlert()">Reset Alert</button>
       <small id="last-alert-info" style="color:#888;margin-left:8px"></small>
@@ -51,17 +59,11 @@
     <section class="card chart-card">
       <div class="chart-header">
         <h2>Temperature History</h2>
-        <div style="display:flex;gap:12px;align-items:center;">
-          <div class="unit-selector">
-            <button class="win-btn" data-unit="C">°C</button>
-            <button class="win-btn active" data-unit="F">°F</button>
-          </div>
-          <div class="window-selector">
-            <button class="win-btn active" data-window="1h">1h</button>
-            <button class="win-btn" data-window="6h">6h</button>
-            <button class="win-btn" data-window="12h">12h</button>
-            <button class="win-btn" data-window="24h">24h</button>
-          </div>
+        <div class="window-selector">
+          <button class="win-btn active" data-window="1h">1h</button>
+          <button class="win-btn" data-window="6h">6h</button>
+          <button class="win-btn" data-window="12h">12h</button>
+          <button class="win-btn" data-window="24h">24h</button>
         </div>
       </div>
       <div class="chart-wrap">
@@ -83,7 +85,6 @@
               <div class="input-group">
                 <input type="number" id="threshold" name="threshold" step="0.1" required>
                 <select id="unit" name="unit">
-                  <option value="C">°C</option>
                   <option value="F">°F</option>
                 </select>
               </div>
@@ -132,8 +133,8 @@
             </label>
             <label>Alert Message
               <small style="display:block;color:#888;margin-bottom:4px">
-                Custom message prepended to alerts. Supports placeholders:
-                <code>{temp_c}</code>, <code>{temp_f}</code>, <code>{threshold}</code>
+                Custom message prepended to alerts. Supports placeholder:
+                <code>{temp_f}</code>, <code>{threshold}</code>
               </small>
               <textarea name="alert_message" rows="3" style="width:100%;box-sizing:border-box;font-family:inherit"
                 placeholder="e.g. Server room sensor triggered. Temp: {temp_f}°F (threshold {threshold})"></textarea>
@@ -266,7 +267,6 @@
           },
           yF: {
             position: 'left',
-            display: false,
             title: { display: true, text: '°F', font: { size: 11 }, color: col.fLine },
             ticks: { font: { size: 11 }, color: col.fLine, callback: v => v.toFixed(1) },
             grid:  { color: col.grid }
@@ -289,21 +289,46 @@
       chart.options.scales.yC.grid.color  = c.grid;
       chart.options.scales.yF.ticks.color = c.fLine;
       chart.options.scales.yF.title.color = c.fLine;
+      chart.options.scales.yF.grid.color  = c.grid;
       chart.update();
     }
 
-    let currentWindow = '1h';
-    let chartUnit     = 'C';
+    // ── Display mode (probe + chart) ──────────────────────────────────────────
+    let displayMode = localStorage.getItem('displayMode') || 'F';
 
-    function setChartUnit(unit) {
-      chartUnit = unit;
-      const isC = unit === 'C';
-      chart.data.datasets[0].hidden = !isC;
-      chart.data.datasets[1].hidden = isC;
-      chart.options.scales.yC.display = isC;
-      chart.options.scales.yF.display = !isC;
+    function applyDisplayMode(mode) {
+      displayMode = mode;
+      localStorage.setItem('displayMode', mode);
+
+      // Probe
+      const showC = mode === 'C' || mode === 'both';
+      const showF = mode === 'F' || mode === 'both';
+      document.getElementById('probe-c').classList.toggle('hidden', !showC);
+      document.getElementById('probe-f').classList.toggle('hidden', !showF);
+      document.getElementById('probe-divider').classList.toggle('hidden', mode !== 'both');
+
+      // Buttons
+      document.querySelectorAll('.probe-mode-selector .win-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+
+      // Chart
+      const isBoth = mode === 'both';
+      chart.data.datasets[0].hidden = !showC;  // °C
+      chart.data.datasets[1].hidden = !showF;  // °F
+      chart.options.scales.yC.display = showC;
+      chart.options.scales.yF.display = showF;
+      chart.options.scales.yC.position = isBoth ? 'left' : 'left';
+      chart.options.scales.yF.position = isBoth ? 'right' : 'left';
+      chart.options.scales.yF.grid.drawOnChartArea = !isBoth;
       chart.update('none');
     }
+
+    document.querySelectorAll('.probe-mode-selector .win-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyDisplayMode(btn.dataset.mode));
+    });
+
+    let currentWindow = '1h';
 
     async function fetchHistory() {
       try {
@@ -336,14 +361,6 @@
       });
     });
 
-    document.querySelectorAll('.unit-selector .win-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.unit-selector .win-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        setChartUnit(btn.dataset.unit);
-      });
-    });
-
     // ── Status ────────────────────────────────────────────────────────────────
     async function fetchStatus() {
       try {
@@ -360,7 +377,7 @@
           elF.textContent = s.last_temp_f.toFixed(1);
         } else {
           elC.textContent = 'No sensor';
-          elF.textContent = '';
+          elF.textContent = 'No sensor';
         }
 
         if (s.last_read) ts.textContent = 'Last read: ' + s.last_read;
@@ -393,8 +410,8 @@
         if (r.status === 401) { location.href = '/login'; return; }
         const cfg = await r.json();
 
-        document.getElementById('threshold').value    = cfg.threshold ?? 30;
-        document.getElementById('unit').value         = cfg.unit || 'C';
+        document.getElementById('threshold').value    = cfg.threshold ?? 86;
+        document.getElementById('unit').value         = cfg.unit || 'F';
         document.getElementById('poll_interval').value = cfg.poll_interval ?? 60;
 
         const methods = cfg.alert_methods || [];
@@ -530,7 +547,7 @@
     // ── Init ──────────────────────────────────────────────────────────────────
     applyTheme(localStorage.getItem('theme') || 'dark');
     loadConfig();
-    setChartUnit('F');
+    applyDisplayMode(displayMode);
     fetchStatus();
     fetchHistory();
     setInterval(fetchStatus,  5000);

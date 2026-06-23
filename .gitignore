@@ -4,3 +4,5 @@ state.json
 __pycache__/
 *.tmp
 .env
+tempib/
+install-on-pi.sh

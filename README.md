@@ -1,10 +1,10 @@
-# TempStation
+# Tem-pi-B
 
 DS18B20 temperature monitor with web dashboard, alerting (SNMP + email), and brute-force-protected auth. Runs on DietPi/Raspberry Pi.
 
 ## Features
 
-- Live temperature dashboard (°C / °F)
+- Live temperature dashboard (°C / °F / both)
 - 1h / 6h / 12h / 24h history chart
 - Configurable threshold alerts
 - SNMP trap support
@@ -12,6 +12,33 @@ DS18B20 temperature monitor with web dashboard, alerting (SNMP + email), and bru
 - Brute-force login protection (5 attempts → 15-min lockout)
 - Light / dark theme toggle
 - Public function reference at `/docs`
+
+## Display modes
+
+The dashboard supports three reporting modes, chosen via buttons on the probe card:
+
+- **°C** — probe and chart show Celsius only
+- **°F** — probe and chart show Fahrenheit only (default)
+- **°C + °F** — probe shows both readings; chart uses dual y-axes
+
+Your choice is remembered in the browser's local storage.
+
+## Deploying to a Raspberry Pi
+
+A helper script packages the project into a self-contained install script:
+
+```bash
+./build-pi-update.sh        # creates install-on-pi.sh
+cat install-on-pi.sh | base64   # or transfer however you move files to the Pi
+```
+
+On the Pi, run as root:
+
+```bash
+sudo bash install-on-pi.sh
+```
+
+The install script backs up the existing `/opt/tempstation`, preserves `config.json` and `state.json`, and restarts the `tempstation` service.
 
 ## Requirements
 
@@ -37,8 +64,8 @@ Edit `config.json` (excluded from git — never commit this file):
 
 | Key | Description |
 |---|---|
-| `threshold` | Alert temperature (°C or °F depending on `unit`) |
-| `unit` | `"C"` or `"F"` |
+| `threshold` | Alert temperature (°F) |
+| `unit` | Always `"F"` |
 | `poll_interval` | Sensor poll interval in seconds (5–3600) |
 | `alert_cooldown_mins` | Min minutes between repeated alerts |
 | `alert_methods` | List of `"email"` and/or `"snmp"` |

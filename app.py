@@ -23,8 +23,8 @@ CONFIG_FILE = os.path.join(APP_DIR, 'config.json')
 STATE_FILE  = os.path.join(APP_DIR, 'state.json')
 
 DEFAULT_CONFIG = {
-    "threshold": 30.0,
-    "unit": "C",
+    "threshold": 86.0,
+    "unit": "F",
     "alert_methods": [],
     "snmp": {
         "host": "192.168.1.1",
@@ -176,7 +176,7 @@ def send_snmp_trap(cfg, temp, unit):
     if not _RE_HOSTNAME.match(str(snmp.get('host', ''))):
         logging.error('SNMP trap aborted: invalid host')
         return False
-    msg = f"Temperature-B alert: {temp:.1f}{unit} exceeded threshold {cfg['threshold']:.1f}{unit}"
+    msg = f"Tem-pi-B alert: {temp:.1f}{unit} exceeded threshold {cfg['threshold']:.1f}{unit}"
     try:
         subprocess.run([
             'snmptrap', '-v', '2c', '-c', str(snmp['community']),
@@ -237,12 +237,12 @@ def send_email_alert(cfg, temp_c, temp_f, unit):
     else:
         body = (
             f"Temperature alert triggered.\n\n"
-            f"Current: {temp_c:.1f}°C / {temp_f:.1f}°F\n"
-            f"Threshold: {threshold:.1f}{'°F' if unit == 'F' else '°C'}\n\n"
+            f"Current: {temp_f:.1f}°F\n"
+            f"Threshold: {threshold:.1f}°F\n\n"
             f"See attached chart for recent trend.\n"
         )
     chart_png = _render_chart_png(_history, threshold, unit)
-    subject   = f"[TempStation] Alert: {temp_c:.1f}°C / {temp_f:.1f}°F"
+    subject   = f"[Tem-pi-B] Alert: {temp_f:.1f}°F"
     from_addr = em.get('from_addr') or em.get('username', 'temperature-b@localhost')
     try:
         if em.get('use_tls', True):
@@ -276,7 +276,7 @@ def send_email_alert(cfg, temp_c, temp_f, unit):
         return False
 
 def fire_alerts(cfg, temp):
-    unit = cfg.get('unit', 'C')
+    unit = cfg.get('unit', 'F')
     temp_c = temp if unit == 'C' else (temp - 32) * 5 / 9
     temp_f = temp if unit == 'F' else temp * 9 / 5 + 32
     for method in cfg.get('alert_methods', []):
@@ -285,7 +285,7 @@ def fire_alerts(cfg, temp):
         elif method == 'email':
             send_email_alert(cfg, temp_c, temp_f, unit)
 
-# ── Monitor thread ────────────────────────────────────────────────────────────
+# ── Monitor thread ───────────────────────────────────────────────────────────────
 def monitor_loop():
     while True:
         try:
@@ -294,9 +294,9 @@ def monitor_loop():
             temp_c   = read_temp_c()
             if temp_c is not None:
                 temp_f       = temp_c * 9 / 5 + 32
-                unit         = cfg.get('unit', 'C')
+                unit         = cfg.get('unit', 'F')
                 display_temp = temp_f if unit == 'F' else temp_c
-                threshold    = float(cfg.get('threshold', 30.0))
+                threshold    = float(cfg.get('threshold', 86.0))
                 _history.append({
                     'ts':    time.strftime('%Y-%m-%dT%H:%M:%S'),
                     'epoch': time.time(),
@@ -516,11 +516,6 @@ def api_change_password():
         cfg['ui_password_hash'] = generate_password_hash(new_pw)
         save_json(CONFIG_FILE, cfg)
     return jsonify({'ok': True})
-
-@app.route('/docs')
-def docs():
-    return render_template('docs.html')
-
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 if __name__ == '__main__':
