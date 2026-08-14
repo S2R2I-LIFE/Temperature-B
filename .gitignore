@@ -6,3 +6,5 @@ __pycache__/
 .env
 tempib/
 install-on-pi.sh
+key
+key.pub
