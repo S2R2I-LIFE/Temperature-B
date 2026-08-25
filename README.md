@@ -28,8 +28,12 @@ Your choice is remembered in the browser's local storage.
 A helper script packages the project into a self-contained install script:
 
 ```bash
-./build-pi-update.sh        # creates install-on-pi.sh
-cat install-on-pi.sh | base64   # or transfer however you move files to the Pi
+# creates install-on-pi.sh
+./build-pi-update.sh
+```
+```bash
+# you can use base 64 to move the files to the pi
+cat install-on-pi.sh | base64
 ```
 
 On the Pi, run as root:
@@ -43,6 +47,7 @@ The install script backs up the existing `/opt/tempstation`, preserves `config.j
 ## Requirements
 
 - Raspberry Pi 3 model B or above
+- DS18B20 temperature monitor
 - Python 3.9+
 - `flask`, `werkzeug`
 - `matplotlib` (optional — enables chart attachments in email alerts)
