@@ -31,6 +31,7 @@ A helper script packages the project into a self-contained install script:
 # creates install-on-pi.sh
 ./build-pi-update.sh
 ```
+Just in case you need it:
 ```bash
 # you can use base 64 to move the files to the pi
 cat install-on-pi.sh | base64
@@ -50,8 +51,8 @@ The install script backs up the existing `/opt/tempstation`, preserves `config.j
 - DS18B20 temperature monitor
 - Python 3.9+
 - `flask`, `werkzeug`
-- `matplotlib` (optional — enables chart attachments in email alerts)
-- `snmptrap` CLI (optional — enables SNMP trap alerts)
+- `matplotlib` (optional, enables chart attachments in email alerts)
+- `snmptrap` CLI (optional, enables SNMP trap alerts)
 
 ## Installation
 
