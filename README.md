@@ -42,6 +42,7 @@ The install script backs up the existing `/opt/tempstation`, preserves `config.j
 
 ## Requirements
 
+- Raspberry Pi 3 model B or above
 - Python 3.9+
 - `flask`, `werkzeug`
 - `matplotlib` (optional — enables chart attachments in email alerts)
